@@ -1,4 +1,4 @@
-# Why I built callrec, and the business case
+# Why I built calltape, and the business case
 
 ## The problem
 
@@ -21,7 +21,7 @@ I wanted one command that works for any app, needs no admin rights, and keeps th
 
 **2. The details survive.** The exact number, the exact objection and who promised what are in the file, not in someone's memory.
 
-**3. It feeds everything after the call.** This is the largest gain. A recording becomes a transcript. A transcript becomes a summary, action items, a CRM entry and a follow-up draft. My [meeting wrap-up agent](https://github.com/saga-of-thakar/claude-agent-skills/tree/main/meeting-wrap-up) does that last part. No recording means nothing for the agent to work on.
+**3. It feeds everything after the call.** This is the largest gain. A recording becomes a transcript, which `calltape transcribe` does on the same Mac. A transcript becomes a summary, action items, a CRM entry and a follow-up draft. My [meeting wrap-up agent](https://github.com/saga-of-thakar/claude-agent-skills/tree/main/meeting-wrap-up) does that last part. No recording means nothing for the agent to work on.
 
 **4. Video keeps what sound loses.** In a demo or a process walkthrough, people say "this one here" and point. The screen is the information.
 
@@ -50,14 +50,15 @@ The sum leaves out the harder value: a missed commitment, or a requirement built
 
 ## Decisions I made
 
-- **Local first.** callrec uploads nothing. If you send a recording to a transcription service later, that is a separate choice.
-- **Use what is already trusted.** For video, callrec drives OBS instead of writing a new screen recorder. OBS is mature, and it was the part I could reuse.
+- **Local first.** calltape uploads nothing. Transcription runs on the Mac too, so a customer call does not have to go to another vendor to become text.
+- **Use what is already trusted.** For video, calltape drives OBS instead of writing a new screen recorder. OBS is mature, and it was the part I could reuse.
+- **Hinglish as it is spoken.** My calls mix Hindi and English. A transcript that translates them loses the exact words, so I chose a model that keeps them.
 - **Two tracks, mixed later.** Recording both sides apart lets a quiet mic be fixed without touching the other side.
-- **Check the result, not the process.** After three recordings with no picture, callrec looks inside the video file itself. "No error" was not proof.
+- **Check the result, not the process.** After three recordings with no picture, calltape looks inside the video file itself. "No error" was not proof.
 - **No admin rights, by design.** It uses the normal macOS permission prompts and does not go around them. If your company manages your Mac, ask before you install.
 
 ## When not to use it
 
 - When the people on the call have not agreed to be recorded.
 - When your company requires an approved recorder, or central storage and retention.
-- When you need live captions, or a shared team library. callrec makes files. It does not manage them.
+- When you need live captions, or a shared team library. calltape makes files. It does not manage them.

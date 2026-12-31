@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.." || exit 1
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; fails=0
 ok() { if [ "$2" = "$3" ]; then echo "PASS  $1"; else echo "FAIL  $1: got $2, want $3"; fails=$((fails+1)); fi; }
 FF="ffmpeg -nostdin -v error -y"
-swiftc Sources/callrec/Core.swift tests/core/main.swift -o "$T/core" & a=$!
+swiftc Sources/calltape/Core.swift tests/core/main.swift -o "$T/core" & a=$!
 swiftc Sources/helpers/picturecheck.swift -o "$T/pc" & b=$!
 PREFIX="$T/p" ./install.sh >"$T/install.log" 2>&1 & c=$!
 wait $a || { echo "FAIL  core does not build"; exit 1; }
@@ -24,7 +24,7 @@ ok "one colour alone is not the badge" "$(scan ",drawbox=8:270:38:18:0xFF00FF:fi
 mkdir "$T/stub"; cp scripts/check.sh "$T/stub/"
 printf '#!/bin/bash\necho "$1" >> "%s/alerts"\n' "$T" > "$T/stub/picturecheck"; printf '#!/bin/bash\n' > "$T/stub/closeobs.sh"; chmod +x "$T/stub/"*
 printf '#!/bin/bash\nexit 1\n' > "$T/stub/pgrep"; chmod +x "$T/stub/pgrep"
-sleep 4 & PATH="$T/stub:$PATH" CALLREC_TEST_TRIES=1 "$T/stub/check.sh" $! > "$T/out"
+sleep 4 & PATH="$T/stub:$PATH" CALLTAPE_TEST_TRIES=1 "$T/stub/check.sh" $! > "$T/out"
 ok "a missing video file gives a warning" "$(grep -c 'PICTURE NOT CHECKED' "$T/out")$(grep -c alert "$T/alerts")" 11
 
 # Mix: 4 s of system tone, and a very quiet 3 s mic that started 2 s later.
@@ -38,7 +38,13 @@ ok "late mic is lined up and nothing is cut" "$len" 5
 q=$(vol raw); l=$(vol level); echo "      quiet mic: $q dB, after voice boost: $l dB"
 ok "voice boost lifts a quiet mic by 6 dB or more" "$([ -n "$q" ] && [ -n "$l" ] && [ $((l-q)) -ge 6 ] && echo yes || echo no)" yes
 
-"$T/p/bin/callrec" list >/dev/null; ok "installed command runs" $? 0
-"$T/p/bin/callrec" nonsense >/dev/null; ok "bad command is refused" $? 1
+# Transcribing: the parts around the model. The model itself is not run here.
+mkdir -p "$T/rec/Audio/raw"; touch -t 202601010101 "$T/rec/Audio/old, 1 min.m4a"; touch "$T/rec/Audio/new call, 2 min.m4a"; sleep 1; touch "$T/rec/Audio/raw/part.m4a"
+ok "transcribe picks the latest recording, not a raw track" "$(CALLTAPE_DIR="$T/rec" CALLTAPE_TEST_DRY=1 "$T/p/bin/calltape" transcribe | sed 's/.*Audio.//')" "new call, 2 min.m4a"
+"$T/p/bin/calltape" transcribe /no/such/file >/dev/null; ok "transcribe refuses a missing file" $? 1
+python3 tests/test_transcribe.py 2>"$T/py.log"; ok "transcript text and cutting tests" $? 0
+
+"$T/p/bin/calltape" list >/dev/null; ok "installed command runs" $? 0
+"$T/p/bin/calltape" nonsense >/dev/null; ok "bad command is refused" $? 1
 for s in scripts/*.sh install.sh; do bash -n "$s" || fails=$((fails+1)); done
 [ $fails = 0 ] && echo "all passed" || { echo "$fails FAILED"; exit 1; }

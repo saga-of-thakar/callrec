@@ -1,7 +1,7 @@
-// callrec: record a call on macOS.
+// calltape: record a call on macOS.
 //
-//   callrec audio [name]   system audio + mic       -> .m4a  (Core Audio process tap)
-//   callrec video [name]   screen + system audio + mic -> .mp4  (drives OBS)
+//   calltape audio [name]   system audio + mic       -> .m4a  (Core Audio process tap)
+//   calltape video [name]   screen + system audio + mic -> .mp4  (drives OBS)
 //
 // System audio is taken digitally from macOS, not from the speakers,
 // so it works the same with earphones, AirPods or the built-in speakers.
@@ -33,19 +33,20 @@ struct Options {
 
 func usage() -> Never {
     print("""
-    callrec: record a call on this Mac
+    calltape: record a call on this Mac
 
-      callrec video  [name] [options]   screen + system audio + mic, through OBS  -> .mp4
-      callrec audio  [name] [options]   system audio + mic only                   -> .m4a
-      callrec list               list displays
+      calltape video  [name] [options]   screen + system audio + mic, through OBS  -> .mp4
+      calltape audio  [name] [options]   system audio + mic only                   -> .m4a
+      calltape transcribe [file]         text from a recording, on this Mac (default: the latest)
+      calltape list                      list displays
 
     name (optional): added to the file name, e.g.
-      callrec audio "sm call"  ->  sm call, 4 Dec 2026, 42 min 15 sec.m4a
+      calltape audio "sm call"  ->  sm call, 4 Dec 2026, 42 min 15 sec.m4a
 
     options:
-      -o DIR          output folder (default: ~/Movies/callrec/Video or /Audio;
-                      set CALLREC_DIR to change it)
-      --display N     display number from 'callrec list' (default: main display)
+      -o DIR          output folder (default: ~/Movies/calltape/Video or /Audio;
+                      set CALLTAPE_DIR to change it)
+      --display N     display number from 'calltape list' (default: main display)
       --fps N         video frame rate (default: 30)
       --no-mic        do not record the microphone
       --keep-raw      video: also keep the separate system and mic tracks in the .mp4
@@ -74,7 +75,7 @@ while !args.isEmpty {
     case "--no-level": opts.level = false
     case "--level": opts.level = true
     default:
-        // A word that is not an option is the call name, e.g. callrec audio "sm call"
+        // A word that is not an option is the call name, e.g. calltape audio "sm call"
         if a.hasPrefix("-") || !opts.name.isEmpty { usage() }
         opts.name = a
     }
@@ -85,7 +86,7 @@ guard ["video", "audio", "list"].contains(opts.mode) else { usage() }
 // MARK: - Helpers
 
 func fail(_ msg: String) -> Never {
-    FileHandle.standardError.write(("callrec: " + msg + "\n").data(using: .utf8)!)
+    FileHandle.standardError.write(("calltape: " + msg + "\n").data(using: .utf8)!)
     exit(1)
 }
 
@@ -139,8 +140,8 @@ final class TapRecorder: NSObject, @unchecked Sendable {
     var started = Date()
     var stopping = false
     var timer: DispatchSourceTimer?
-    let ioQueue = DispatchQueue(label: "callrec.tap")
-    let micQueue = DispatchQueue(label: "callrec.mic")
+    let ioQueue = DispatchQueue(label: "calltape.tap")
+    let micQueue = DispatchQueue(label: "calltape.mic")
 
     // system audio
     var tapID = AudioObjectID(kAudioObjectUnknown)
@@ -247,7 +248,7 @@ final class TapRecorder: NSObject, @unchecked Sendable {
     func startSystemAudio() {
         let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
         desc.uuid = UUID()
-        desc.name = "callrec"
+        desc.name = "calltape"
         desc.isPrivate = true
         desc.muteBehavior = .unmuted
 
@@ -283,7 +284,7 @@ final class TapRecorder: NSObject, @unchecked Sendable {
         }
 
         let agg: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "callrec-tap",
+            kAudioAggregateDeviceNameKey: "calltape-tap",
             kAudioAggregateDeviceUIDKey: UUID().uuidString,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,
@@ -480,7 +481,7 @@ final class TapRecorder: NSObject, @unchecked Sendable {
 // MARK: - Video recorder (drives OBS through obs-websocket)
 //
 // OBS already has the Screen Recording permission, so it does the capture.
-// callrec uses its own OBS profile and scene collection, both named "callrec".
+// calltape uses its own OBS profile and scene collection, both named "calltape".
 
 let obsApp = ["\(NSHomeDirectory())/Applications/OBS.app", "/Applications/OBS.app"]
     .first { FileManager.default.fileExists(atPath: $0) }
@@ -572,7 +573,7 @@ final class OBSRecorder: @unchecked Sendable {
         let enabled = cfg["server_enabled"] as? Bool ?? false
         if !enabled || pw.isEmpty || (cfg["auth_required"] as? Bool) != true {
             if obsRunning() {
-                fail("OBS is open and its websocket server is off. Quit OBS once, then run callrec video again.")
+                fail("OBS is open and its websocket server is off. Quit OBS once, then run calltape video again.")
             }
             if pw.isEmpty {
                 pw = (0..<24).map { _ in String("abcdefghijkmnpqrstuvwxyz23456789".randomElement()!) }.joined()
@@ -597,7 +598,7 @@ final class OBSRecorder: @unchecked Sendable {
         CGGetActiveDisplayList(16, &ids, &n)
         let list = Array(ids.prefix(Int(n)))
         if let i = opts.displayIndex {
-            guard i >= 1, i <= list.count else { fail("display \(i) not found, run 'callrec list'") }
+            guard i >= 1, i <= list.count else { fail("display \(i) not found, run 'calltape list'") }
             return list[i - 1]
         }
         return CGMainDisplayID()
@@ -620,7 +621,7 @@ final class OBSRecorder: @unchecked Sendable {
             }
             print("Starting OBS in the background...")
             run("/usr/bin/open", ["-g", "-a", app, "--args", "--minimize-to-tray",
-                                  "--disable-shutdown-check", "--profile", "callrec", "--collection", "callrec"])
+                                  "--disable-shutdown-check", "--profile", "calltape", "--collection", "calltape"])
             launchedOBS = true
         }
 
@@ -636,7 +637,7 @@ final class OBSRecorder: @unchecked Sendable {
             fail("""
             could not connect to OBS on port \(port).
             OBS may be showing a dialog (for example "did not shut down properly").
-            Open OBS, click "Run in Normal Mode" (not Safe Mode), then run callrec video again.
+            Open OBS, click "Run in Normal Mode" (not Safe Mode), then run calltape video again.
             """)
         }
         client = c
@@ -669,16 +670,16 @@ final class OBSRecorder: @unchecked Sendable {
         timer = t
     }
 
-    // Create or update the "callrec" profile and scene collection.
+    // Create or update the "calltape" profile and scene collection.
     func setup(_ c: OBSClient) async throws {
         // Profile
         let profiles = try await c.call("GetProfileList")
-        if (profiles["profiles"] as? [String] ?? []).contains("callrec") {
-            if (profiles["currentProfileName"] as? String) != "callrec" {
-                try await c.call("SetCurrentProfile", ["profileName": "callrec"])
+        if (profiles["profiles"] as? [String] ?? []).contains("calltape") {
+            if (profiles["currentProfileName"] as? String) != "calltape" {
+                try await c.call("SetCurrentProfile", ["profileName": "calltape"])
             }
         } else {
-            try await c.call("CreateProfile", ["profileName": "callrec"])
+            try await c.call("CreateProfile", ["profileName": "calltape"])
         }
         func param(_ cat: String, _ name: String, _ value: String) async throws {
             try await c.call("SetProfileParameter", ["parameterCategory": cat, "parameterName": name, "parameterValue": value])
@@ -690,7 +691,7 @@ final class OBSRecorder: @unchecked Sendable {
         try await param("SimpleOutput", "RecEncoder", "apple_h264")
         try await param("SimpleOutput", "RecAudioEncoder", "aac")
         try await param("SimpleOutput", "ABitrate", "160")
-        try await param("Output", "FilenameFormatting", "callrec %CCYY-%MM-%DD %hh-%mm-%ss")
+        try await param("Output", "FilenameFormatting", "calltape %CCYY-%MM-%DD %hh-%mm-%ss")
 
         // Canvas: the display's pixel size, recorded at most 1920 wide.
         let did = chosenDisplay()
@@ -705,13 +706,13 @@ final class OBSRecorder: @unchecked Sendable {
 
         // Scene collection
         let cols = try await c.call("GetSceneCollectionList")
-        if (cols["sceneCollections"] as? [String] ?? []).contains("callrec") {
-            if (cols["currentSceneCollectionName"] as? String) != "callrec" {
-                try await c.call("SetCurrentSceneCollection", ["sceneCollectionName": "callrec"])
+        if (cols["sceneCollections"] as? [String] ?? []).contains("calltape") {
+            if (cols["currentSceneCollectionName"] as? String) != "calltape" {
+                try await c.call("SetCurrentSceneCollection", ["sceneCollectionName": "calltape"])
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         } else {
-            try await c.call("CreateSceneCollection", ["sceneCollectionName": "callrec"])
+            try await c.call("CreateSceneCollection", ["sceneCollectionName": "calltape"])
             try? await Task.sleep(nanoseconds: 1_000_000_000)
         }
 
@@ -724,14 +725,14 @@ final class OBSRecorder: @unchecked Sendable {
             uuid = (CFUUIDCreateString(nil, u) as String?) ?? ""
         }
         let screenSettings: [String: Any] = ["type": 0, "display_uuid": uuid, "show_cursor": true, "hide_obs": true]
-        if names.contains("callrec Screen") {
-            try await c.call("SetInputSettings", ["inputName": "callrec Screen", "inputSettings": screenSettings])
+        if names.contains("calltape Screen") {
+            try await c.call("SetInputSettings", ["inputName": "calltape Screen", "inputSettings": screenSettings])
         } else {
-            try await c.call("CreateInput", ["sceneName": scene, "inputName": "callrec Screen",
+            try await c.call("CreateInput", ["sceneName": scene, "inputName": "calltape Screen",
                                              "inputKind": "screen_capture", "inputSettings": screenSettings])
         }
         // Make the screen fill the canvas.
-        let item = try await c.call("GetSceneItemId", ["sceneName": scene, "sourceName": "callrec Screen"])
+        let item = try await c.call("GetSceneItemId", ["sceneName": scene, "sourceName": "calltape Screen"])
         sceneName = scene
         screenItem = item["sceneItemId"] as? Int
         if let id = item["sceneItemId"] as? Int {
@@ -743,14 +744,14 @@ final class OBSRecorder: @unchecked Sendable {
         }
 
         // System audio: macOS Audio Capture, whole desktop. Independent of the output device.
-        if !names.contains("callrec System Audio") {
-            try await c.call("CreateInput", ["sceneName": scene, "inputName": "callrec System Audio",
+        if !names.contains("calltape System Audio") {
+            try await c.call("CreateInput", ["sceneName": scene, "inputName": "calltape System Audio",
                                              "inputKind": "sck_audio_capture", "inputSettings": ["type": 0]])
         }
         // Mic: the system default input, so it follows earphones in and out.
         let micInputs = inputs.filter { ($0["inputKind"] as? String) == "coreaudio_input_capture" }
             .compactMap { $0["inputName"] as? String }
-        var micName = micInputs.first ?? "callrec Mic"
+        var micName = micInputs.first ?? "calltape Mic"
         if micInputs.isEmpty {
             try await c.call("CreateInput", ["sceneName": scene, "inputName": micName,
                                              "inputKind": "coreaudio_input_capture",
@@ -761,14 +762,14 @@ final class OBSRecorder: @unchecked Sendable {
         for m in micInputs.dropFirst() { _ = try? await c.call("SetInputMute", ["inputName": m, "inputMuted": true]) }
         if !opts.mic { micName = micInputs.first ?? micName }
         try await c.call("SetInputMute", ["inputName": micName, "inputMuted": !opts.mic])
-        try await c.call("SetInputMute", ["inputName": "callrec System Audio", "inputMuted": false])
+        try await c.call("SetInputMute", ["inputName": "calltape System Audio", "inputMuted": false])
 
-        // Track 1 = system audio, track 2 = mic. callrec mixes them after the call,
+        // Track 1 = system audio, track 2 = mic. calltape mixes them after the call,
         // so a quiet mic can be raised.
         let off: [String: Bool] = ["1": false, "2": false, "3": false, "4": false, "5": false, "6": false]
         var sysTracks = off; sysTracks["1"] = true
         var micTracks = off; micTracks["2"] = true
-        try await c.call("SetInputAudioTracks", ["inputName": "callrec System Audio", "inputAudioTracks": sysTracks])
+        try await c.call("SetInputAudioTracks", ["inputName": "calltape System Audio", "inputAudioTracks": sysTracks])
         for m in micInputs.isEmpty ? [micName] : micInputs {
             try await c.call("SetInputAudioTracks", ["inputName": m, "inputAudioTracks": micTracks])
         }
@@ -783,8 +784,8 @@ final class OBSRecorder: @unchecked Sendable {
         guard let c = client, let id = screenItem else { return }
         _ = try? await c.call("SetSceneItemEnabled", ["sceneName": sceneName, "sceneItemId": id, "sceneItemEnabled": on])
         // Mic and system audio sources follow, so OBS captures nothing while idle.
-        for n in ["callrec System Audio"] + micNames {
-            _ = try? await c.call("SetInputMute", ["inputName": n, "inputMuted": on ? (n != "callrec System Audio" && !opts.mic) : true])
+        for n in ["calltape System Audio"] + micNames {
+            _ = try? await c.call("SetInputMute", ["inputName": n, "inputMuted": on ? (n != "calltape System Audio" && !opts.mic) : true])
         }
     }
     var micNames: [String] = []
@@ -889,7 +890,7 @@ if opts.mode == "list" {
 let awake = ProcessInfo.processInfo.beginActivity(
     options: opts.mode == "audio" ? [.idleSystemSleepDisabled, .userInitiated]
                                   : [.idleSystemSleepDisabled, .idleDisplaySleepDisabled, .userInitiated],
-    reason: "callrec is recording")
+    reason: "calltape is recording")
 
 signal(SIGINT, SIG_IGN)
 signal(SIGTERM, SIG_IGN)

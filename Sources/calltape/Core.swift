@@ -27,13 +27,13 @@ func duration(_ seconds: Int) -> String {
     String(format: "%02d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60)
 }
 
-// Where recordings go: -o, else $CALLREC_DIR, else ~/Movies/callrec. Audio and video get a folder each.
+// Where recordings go: -o, else $CALLTAPE_DIR, else ~/Movies/calltape. Audio and video get a folder each.
 func recordingsDir(kind: String, override: URL?, env: [String: String], home: String) -> URL {
     if let override { return override }
-    if let d = env["CALLREC_DIR"], !d.isEmpty {
+    if let d = env["CALLTAPE_DIR"], !d.isEmpty {
         return URL(fileURLWithPath: (d as NSString).expandingTildeInPath).appendingPathComponent(kind)
     }
-    return URL(fileURLWithPath: home).appendingPathComponent("Movies/callrec").appendingPathComponent(kind)
+    return URL(fileURLWithPath: home).appendingPathComponent("Movies/calltape").appendingPathComponent(kind)
 }
 
 // First free name: "x.m4a", then "x (2).m4a", "x (3).m4a". A recording is never overwritten.
