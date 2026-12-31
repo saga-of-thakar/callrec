@@ -83,6 +83,7 @@ They cover file names, folders, the installer, the picture check (badge found, w
 - With speakers, the mic also hears the other side, so you may hear an echo. Use earphones.
 - `callrec video` closes OBS before and after each recording. It refuses if OBS is already recording, but it does not check for a live stream.
 - Voice boost can raise room noise.
+- I use the video recorder on real calls, but this repackaged version has not yet had a full video recording test.
 - Changing earphones in the middle of a call is handled in code but not yet tested on a real call.
 
 ## How it was built
