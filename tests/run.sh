@@ -20,6 +20,13 @@ ok "wallpaper only is caught" "$(scan "")" 1
 ok "one colour alone is not the badge" "$(scan ",drawbox=8:270:38:18:0xFF00FF:fill")" 1
 "$T/pc" scan </dev/null; ok "no frames is reported, not passed" $? 2
 
+# No video file: the user is told, not left to think all is well. Stubs stand in for the pop-up and for closing OBS.
+mkdir "$T/stub"; cp scripts/check.sh "$T/stub/"
+printf '#!/bin/bash\necho "$1" >> "%s/alerts"\n' "$T" > "$T/stub/picturecheck"; printf '#!/bin/bash\n' > "$T/stub/closeobs.sh"; chmod +x "$T/stub/"*
+printf '#!/bin/bash\nexit 1\n' > "$T/stub/pgrep"; chmod +x "$T/stub/pgrep"
+sleep 4 & PATH="$T/stub:$PATH" CALLREC_TEST_TRIES=1 "$T/stub/check.sh" $! > "$T/out"
+ok "a missing video file gives a warning" "$(grep -c 'PICTURE NOT CHECKED' "$T/out")$(grep -c alert "$T/alerts")" 11
+
 # Mix: 4 s of system tone, and a very quiet 3 s mic that started 2 s later.
 $FF -f lavfi -i "sine=f=440:d=4:r=48000" -af volume=-10dB "$T/sys.wav"
 $FF -f lavfi -i "sine=f=300:d=3:r=48000,volume='if(lt(mod(t,0.6),0.4),0.05,0.0005)':eval=frame" "$T/mic.wav"

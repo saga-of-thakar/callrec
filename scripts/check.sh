@@ -5,13 +5,18 @@ D="$(cd "$(dirname "$0")" && pwd)"; FF=$(command -v ffmpeg || echo /opt/homebrew
 trap "" HUP INT  # keep going after Ctrl+C or a closed Terminal window, to close OBS
 parent=$1; f=""; obs=""
 picture() {
-for _ in $(seq 1 90); do
+for _ in $(seq 1 "${CALLREC_TEST_TRIES:-90}"); do
   kill -0 "$parent" 2>/dev/null || return
   p=$(pgrep -x OBS | head -1); [ -n "$p" ] && obs=$p
   [ -n "$p" ] && f=$(lsof -a -p "$p" -Fn 2>/dev/null | sed -n 's/^n//p' | grep -iE '\.(mp4|mov|mkv)$' | head -1)
   [ -n "$f" ] && break; sleep 1
 done
-[ -n "$f" ] || return
+if [ -z "$f" ]; then
+  kill -0 "$parent" 2>/dev/null || return
+  printf '\r\n\aPICTURE NOT CHECKED: callrec could not find the video file. Look at OBS to see if it is recording.\r\n'
+  "$D/picturecheck" alert "callrec: could not find the video file, so the picture is NOT checked. Look at OBS to see if it is recording."
+  return
+fi
 sleep 2
 [ -n "$CALLREC_TEST_NO_BADGE" ] || "$D/picturecheck" marker 4
 sleep 5

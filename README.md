@@ -79,6 +79,7 @@ They cover file names, folders, the installer, the picture check (badge found, w
 
 ## Limits
 
+- The picture check runs near the start of a recording. It does not watch the rest of the call.
 - It records **everything** your Mac plays, including notifications and music.
 - With speakers, the mic also hears the other side, so you may hear an echo. Use earphones.
 - `callrec video` closes OBS before and after each recording. It refuses if OBS is already recording, but it does not check for a live stream.
